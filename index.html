@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Gift List</title>
+<meta name="claude:search" content="A Christmas gift tracker: a list of friends, each on a gift tag, with the presents planned for them, their prices and whether each is an idea, bought, wrapped or given. It shows a countdown to Christmas, spending against a budget and a ribbon of progress. Saves to the owner's Firebase account after sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, warm and festive but tidy
+   IDEA a stack of gift tags tied to presents, with a ribbon of progress
+   PICTURE the tags themselves, plus a wrapped ribbon bar of status in the pine band
+   COLOUR white ground, pine green band, cranberry accent, gold for "bought"
+   TYPE DM Serif Display + Figtree
+   LAYOUT pine band (title, countdown, budget, ribbon) then toolbar and a grid of tags; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1512);--ink:light-dark(#14201b,#eef3ef);--mute:light-dark(#5b6a63,#a3b3ab);--pine:light-dark(#0f3d2e,#0a2a20);--pine-ink:#f3f8f4;--berry:light-dark(#b3122e,#e2445f);--gold:light-dark(#b8860b,#e0b43a);--idea:light-dark(#8a9a92,#6f8179);--given:light-dark(#1f7a55,#3fb37f);--card:light-dark(#ffffff,#13201b);--line:light-dark(#dfe6e2,#25352e);--soft:light-dark(#f2f6f3,#17241f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.serif{font-family:"DM Serif Display",Georgia,serif;font-weight:400;letter-spacing:-.01em;line-height:1.05}
+h1{font-size:clamp(34px,5vw,50px);margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.top{background:var(--pine);color:var(--pine-ink)}
+.toprow{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.count{font-size:17px;opacity:.85;margin-top:6px}
+.count b{font-family:"DM Serif Display",serif;font-weight:400;font-size:24px;opacity:1}
+.acct{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.ghost{background:transparent;border:1px solid color-mix(in srgb,var(--pine-ink) 45%,transparent);color:var(--pine-ink);border-radius:999px;padding:8px 16px;min-height:40px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:18px 24px;margin-top:28px}
+.stat .k{font-size:14px;opacity:.8}
+.stat .v{font-family:"DM Serif Display",serif;font-size:clamp(30px,4vw,40px);line-height:1.1;white-space:nowrap}
+.stat .v small{display:block;font-family:Figtree,sans-serif;font-size:15px;line-height:1.3;opacity:.75}
+.meter{height:8px;border-radius:9px;background:color-mix(in srgb,var(--pine-ink) 18%,transparent);margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--gold);border-radius:9px;transition:width .5s}
+.meter.over i{background:#ff6b81}
+.budget{display:inline-flex;align-items:center;gap:6px;font-size:14px;opacity:.85;margin-top:6px}
+.budget input{width:7em;background:transparent;border:0;border-bottom:1px dashed color-mix(in srgb,var(--pine-ink) 55%,transparent);color:var(--pine-ink);padding:2px 0;font-size:15px}
+.ribbon{display:flex;height:34px;border-radius:6px;overflow:hidden;margin-top:28px;background:color-mix(in srgb,var(--pine-ink) 12%,transparent)}
+.ribbon span{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;transition:flex-grow .5s;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.13) 0 8px,transparent 8px 16px)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;opacity:.9}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.s-idea{background-color:var(--idea)}.s-bought{background-color:var(--gold)}.s-wrapped{background-color:var(--berry)}.s-given{background-color:var(--given)}
+.note{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:22px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.note p{margin:0;max-width:62ch}
+.err{border-color:var(--berry);color:var(--ink)}
+.signin{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.signin input{width:13em;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.btn{background:var(--berry);color:#fff;border:0;border-radius:999px;padding:10px 20px;min-height:44px;font-weight:600}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.tools .search{flex:1 1 220px;padding:11px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select{padding:10px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:22px;align-items:start}
+.tag{position:relative;background:var(--card);border:1px solid var(--line);border-radius:6px 18px 18px 18px;padding:22px 20px 14px;box-shadow:0 1px 0 var(--line)}
+.tag::before{content:"";position:absolute;top:14px;right:16px;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
+.tag header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-right:22px;border-bottom:1px dashed var(--line);padding-bottom:10px}
+.tag h2{font-size:28px;margin:0;overflow-wrap:anywhere}
+.tag .sum{font-size:15px;color:var(--mute);white-space:nowrap}
+.gifts{list-style:none;margin:0;padding:0}
+.gift{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.gift:last-child{border-bottom:0}
+.gift .name{font-weight:600;overflow-wrap:anywhere}
+.gift .price{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.gift .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px;color:var(--mute)}
+.gift .meta a{color:var(--berry)}
+.pill{border:0;border-radius:999px;padding:4px 12px;min-height:30px;font-size:13px;font-weight:700;color:#fff}
+.pill.s-bought{color:#1d1600}
+.mini{background:none;border:0;color:var(--mute);padding:6px 4px;min-height:30px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.addfor{margin-top:8px;background:none;border:1px dashed var(--line);border-radius:10px;width:100%;padding:10px;min-height:44px;color:var(--mute)}
+.empty{text-align:center;padding:48px 16px;color:var(--mute);border:1px dashed var(--line);border-radius:16px}
+.empty h2{color:var(--ink);font-size:30px;margin:0 0 6px}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,calc(100% - 32px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(5,20,14,.55)}
+form.edit{padding:24px;display:grid;gap:14px}
+form.edit h2{font-size:30px;margin:0}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+label input,label select,label textarea{font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);border-radius:10px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 18px;display:flex;gap:14px;align-items:center;transition:transform .25s;z-index:5;max-width:calc(100% - 32px)}
+.toast.on{transform:translate(-50%,0)}
+.toast button{background:none;border:1px solid color-mix(in srgb,var(--bg) 50%,transparent);color:var(--bg);border-radius:8px;padding:6px 12px;min-height:36px}
+.hidden{display:none!important}
+@media(max-width:600px){.row2{grid-template-columns:1fr}.tag h2{font-size:24px}.signin input{width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <div class="toprow">
+      <div>
+        <h1>Christmas gifts <span id="yr"></span></h1>
+        <div class="count" id="count"></div>
+      </div>
+      <div class="acct" id="acct"></div>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <div class="k">Spent so far</div>
+        <div class="v" id="spent">$0</div>
+        <div class="meter" id="meter"><i style="width:0"></i></div>
+        <label class="budget" for="budget">Budget $<input id="budget" type="number" min="0" step="10" inputmode="decimal"></label>
+      </div>
+      <div class="stat"><div class="k">Friends on the list</div><div class="v" id="people">0</div></div>
+      <div class="stat"><div class="k">Still to buy</div><div class="v" id="tobuy">0</div></div>
+      <div class="stat"><div class="k">Ready to give</div><div class="v" id="ready">0</div></div>
+    </div>
+    <div class="ribbon" id="ribbon" aria-label="Gifts by status"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div class="note hidden" id="authNote">
+      <p id="authMsg">These are sample gifts. Sign in to start your own list, saved to your Firebase account.</p>
+      <form class="signin" id="signinForm">
+        <button type="button" class="btn" id="googleBtn">Sign in with Google</button>
+        <input id="email" type="email" placeholder="Email" autocomplete="email">
+        <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+        <button class="btn alt" type="submit">Sign in</button>
+        <button class="btn alt" type="button" id="signupBtn">Create account</button>
+      </form>
+    </div>
+    <div class="note err hidden" id="errNote"><p id="errMsg"></p></div>
+
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="Search friends or gifts" aria-label="Search">
+      <div class="chips" id="chips"></div>
+      <select id="sort" aria-label="Sort friends">
+        <option value="name">A to Z</option>
+        <option value="spend">Most spent</option>
+        <option value="todo">Most left to do</option>
+      </select>
+      <button class="btn" id="addBtn">Add a gift</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form class="edit" id="editForm" method="dialog">
+    <h2 id="dlgTitle">Add a gift</h2>
+    <label for="fFriend">For<input id="fFriend" list="friendList" required maxlength="60" autocomplete="off"></label>
+    <datalist id="friendList"></datalist>
+    <label for="fGift">Gift<input id="fGift" required maxlength="120" autocomplete="off"></label>
+    <div class="row2">
+      <label for="fPrice">Price ($)<input id="fPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label for="fStatus">Status<select id="fStatus"></select></label>
+    </div>
+    <label for="fLink">Where to get it (link)<input id="fLink" type="url" placeholder="https://" maxlength="500"></label>
+    <label for="fNotes">Notes<textarea id="fNotes" maxlength="500" placeholder="Size, colour, gift receipt..."></textarea></label>
+    <div class="actions">
+      <button type="button" class="btn alt" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn" id="saveBtn">Save gift</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, setDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD1Y03WXB63ysihv8j8Xjjm4NkwHiAXZx0",
+  authDomain: "onbase-public-vendor-test.firebaseapp.com",
+  databaseURL: "https://onbase-public-vendor-test-default-rtdb.firebaseio.com",
+  projectId: "onbase-public-vendor-test",
+  storageBucket: "onbase-public-vendor-test.firebasestorage.app",
+  messagingSenderId: "707962072102",
+  appId: "1:707962072102:web:344c076ee6a4cc13320ae7"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const STATUSES = [
+  { id: "idea", label: "Idea" },
+  { id: "bought", label: "Bought" },
+  { id: "wrapped", label: "Wrapped" },
+  { id: "given", label: "Given" }
+];
+const SAMPLE = [
+  ["Maya", "Le Creuset mini cocotte", 38, "bought", "", "Cerise red"],
+  ["Maya", "Pottery class gift card", 65, "idea", "", "Saturday studio downtown"],
+  ["Jordan", "Trail running headlamp", 49.99, "wrapped", "", ""],
+  ["Jordan", "Coffee subscription, 3 months", 54, "idea", "", ""],
+  ["Priya", "Hardcover of a favourite novel", 28, "given", "", "Gave at book club"],
+  ["Priya", "Silk scarf", 42, "bought", "", "Green, not blue"],
+  ["Sam", "Vinyl record", 31, "idea", "", "Check what's already on the shelf"],
+  ["Elena", "Hand cream set", 24, "wrapped", "", ""],
+  ["Elena", "Board game for game night", 45, "bought", "", ""]
+].map((r, i) => ({ id: "s" + i, friend: r[0], gift: r[1], price: r[2], status: r[3], link: r[4], notes: r[5] }));
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = n => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n || 0);
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+
+let user = null, gifts = [...SAMPLE], budget = 600, filter = "all", editing = null, lastDeleted = null;
+let unsubGifts = null, unsubSettings = null, toastTimer = null;
+
+// ---- countdown ----
+{
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let xmas = new Date(today.getFullYear(), 11, 25);
+  if (today > xmas) xmas = new Date(today.getFullYear() + 1, 11, 25);
+  const days = Math.round((xmas - today) / 864e5);
+  $("yr").textContent = xmas.getFullYear();
+  $("count").innerHTML = days === 0 ? "<b>It's Christmas Day</b>" : `<b>${days}</b> ${days === 1 ? "day" : "days"} until Christmas`;
+}
+$("chips").innerHTML = [{ id: "all", label: "All" }, ...STATUSES].map(s => `<button class="chip" data-f="${s.id}" aria-pressed="${s.id === filter}">${s.label}</button>`).join("");
+$("fStatus").innerHTML = STATUSES.map(s => `<option value="${s.id}">${s.label}</option>`).join("");
+
+// ---- data layer: sample mode in memory, signed in mode in Firestore ----
+const store = {
+  async add(g) {
+    if (!user) { gifts.push({ ...g, id: "s" + Date.now() }); return render(); }
+    await addDoc(collection(db, "gifts"), { ...g, ownerUid: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  },
+  async update(id, patch) {
+    if (!user) { Object.assign(gifts.find(g => g.id === id), patch); return render(); }
+    await updateDoc(doc(db, "gifts", id), { ...patch, updatedAt: serverTimestamp() });
+  },
+  async remove(g) {
+    if (!user) { gifts = gifts.filter(x => x.id !== g.id); return render(); }
+    await deleteDoc(doc(db, "gifts", g.id));
+  },
+  async restore(g) {
+    if (!user) { gifts.push(g); return render(); }
+    const { id, ...data } = g;
+    await setDoc(doc(db, "gifts", id), { ...data, ownerUid: user.uid, updatedAt: serverTimestamp() });
+  },
+  async setBudget(n) {
+    budget = n; render();
+    if (user) await setDoc(doc(db, "giftSettings", user.uid), { budget: n, updatedAt: serverTimestamp() }, { merge: true });
+  }
+};
+const run = p => Promise.resolve(p).then(() => showErr("")).catch(e => showErr(explain(e)));
+
+function explain(e) {
+  const c = e?.code || "";
+  if (c === "permission-denied" || c === "firestore/permission-denied") return "Firestore refused this. Add the gifts rules to your Firestore security rules (Firebase console, Firestore Database, Rules), then reload.";
+  if (c === "auth/operation-not-allowed") return "That sign-in method is turned off for this Firebase project. Turn it on in the Firebase console under Authentication, Sign-in method.";
+  if (c === "auth/unauthorized-domain") return "This web address isn't an authorized domain for sign-in. Add it in the Firebase console under Authentication, Settings, Authorized domains.";
+  if (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found") return "That email and password didn't match an account.";
+  if (c === "auth/email-already-in-use") return "There's already an account with that email. Use Sign in instead.";
+  if (c === "auth/weak-password") return "Choose a password of at least 6 characters.";
+  if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return "";
+  if (c === "auth/popup-blocked") return "The browser blocked the sign-in window. Allow pop-ups for this page and try again.";
+  return (e?.message || "Something went wrong.");
+}
+function showErr(msg) { $("errMsg").textContent = msg; $("errNote").classList.toggle("hidden", !msg); }
+
+// ---- auth ----
+onAuthStateChanged(auth, u => {
+  user = u;
+  unsubGifts?.(); unsubSettings?.(); unsubGifts = unsubSettings = null;
+  $("authNote").classList.toggle("hidden", !!u);
+  if (!u) {
+    gifts = [...SAMPLE]; budget = 600;
+    $("acct").innerHTML = `<span>Sample list</span>`;
+    return render();
+  }
+  $("acct").innerHTML = `<span>${esc(u.displayName || u.email || "Signed in")}</span><button class="ghost" id="outBtn">Sign out</button>`;
+  $("outBtn").onclick = () => run(signOut(auth));
+  gifts = []; render(true);
+  unsubGifts = onSnapshot(query(collection(db, "gifts"), where("ownerUid", "==", u.uid)),
+    snap => { gifts = snap.docs.map(d => ({ id: d.id, ...d.data() })); showErr(""); render(); },
+    e => { showErr(explain(e)); render(); });
+  unsubSettings = onSnapshot(doc(db, "giftSettings", u.uid),
+    d => { budget = d.exists() ? Number(d.data().budget) || 0 : 0; render(); },
+    () => {});
+});
+$("googleBtn").onclick = () => run(signInWithPopup(auth, new GoogleAuthProvider()));
+$("signinForm").onsubmit = e => { e.preventDefault(); run(signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value)); };
+$("signupBtn").onclick = () => run(createUserWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value));
+
+// ---- render ----
+function render(loading) {
+  const total = gifts.reduce((a, g) => a + (Number(g.price) || 0), 0);
+  const spent = gifts.filter(g => g.status !== "idea").reduce((a, g) => a + (Number(g.price) || 0), 0);
+  const friends = [...new Set(gifts.map(g => g.friend.trim()))];
+  const counts = Object.fromEntries(STATUSES.map(s => [s.id, gifts.filter(g => g.status === s.id).length]));
+  $("spent").innerHTML = `${esc(money(spent))} <small>of ${esc(money(total))} planned</small>`;
+  const pct = budget ? Math.min(100, spent / budget * 100) : 0;
+  $("meter").querySelector("i").style.width = pct + "%";
+  $("meter").classList.toggle("over", budget > 0 && spent > budget);
+  if (document.activeElement !== $("budget")) $("budget").value = budget || "";
+  $("people").textContent = friends.length;
+  $("tobuy").textContent = counts.idea;
+  $("ready").textContent = counts.wrapped;
+  $("ribbon").innerHTML = gifts.length ? STATUSES.map(s => counts[s.id] ? `<span class="s-${s.id}" style="flex:${counts[s.id]} 1 0" title="${s.label}: ${counts[s.id]}">${counts[s.id]}</span>` : "").join("") : "";
+  $("legend").innerHTML = STATUSES.map(s => `<span><i class="s-${s.id}"></i>${s.label} ${counts[s.id]}</span>`).join("");
+  $("friendList").innerHTML = friends.map(f => `<option value="${esc(f)}">`).join("");
+
+  const q = $("q").value.trim().toLowerCase();
+  const groups = new Map();
+  for (const g of gifts) {
+    if (filter !== "all" && g.status !== filter) continue;
+    if (q && !(`${g.friend} ${g.gift} ${g.notes || ""}`.toLowerCase().includes(q))) continue;
+    const k = g.friend.trim();
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(g);
+  }
+  const order = STATUSES.map(s => s.id);
+  const sum = list => list.reduce((a, g) => a + (Number(g.price) || 0), 0);
+  const todo = list => list.filter(g => g.status !== "given").length;
+  const sorted = [...groups.entries()].sort((a, b) =>
+    $("sort").value === "spend" ? sum(b[1]) - sum(a[1]) :
+    $("sort").value === "todo" ? todo(b[1]) - todo(a[1]) || a[0].localeCompare(b[0]) :
+    a[0].localeCompare(b[0]));
+
+  if (loading) { $("grid").innerHTML = `<div class="empty">Loading your list…</div>`; return; }
+  if (!gifts.length) {
+    $("grid").innerHTML = `<div class="empty"><h2>Your list is empty</h2><p>Add the first gift and the friend it's for.</p><button class="btn" data-add="">Add a gift</button></div>`;
+    return;
+  }
+  if (!sorted.length) { $("grid").innerHTML = `<div class="empty">No gifts match.</div>`; return; }
+  $("grid").innerHTML = sorted.map(([friend, list]) => {
+    list.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.gift.localeCompare(b.gift));
+    return `<article class="tag">
+      <header><h2>${esc(friend)}</h2><span class="sum">${esc(money(sum(list)))}</span></header>
+      <ul class="gifts">${list.map(g => {
+        const st = STATUSES.find(s => s.id === g.status) || STATUSES[0];
+        const url = safeUrl(g.link);
+        return `<li class="gift">
+          <span class="name">${esc(g.gift)}</span>
+          <span class="price">${g.price !== "" && g.price != null ? esc(money(Number(g.price))) : ""}</span>
+          <div class="meta">
+            <button class="pill s-${st.id}" data-cycle="${esc(g.id)}" title="Change status">${st.label}</button>
+            ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Link</a>` : ""}
+            ${g.notes ? `<span>${esc(g.notes)}</span>` : ""}
+            <span style="margin-left:auto"><button class="mini" data-edit="${esc(g.id)}">Edit</button><button class="mini" data-del="${esc(g.id)}">Remove</button></span>
+          </div></li>`;
+      }).join("")}</ul>
+      <button class="addfor" data-add="${esc(friend)}">+ Another gift for ${esc(friend)}</button>
+    </article>`;
+  }).join("");
+}
+
+// ---- dialog ----
+function openDialog(g, friend) {
+  editing = g || null;
+  $("dlgTitle").textContent = g ? "Edit gift" : "Add a gift";
+  $("fFriend").value = g ? g.friend : (friend || "");
+  $("fGift").value = g ? g.gift : "";
+  $("fPrice").value = g && g.price !== "" && g.price != null ? g.price : "";
+  $("fStatus").value = g ? g.status : "idea";
+  $("fLink").value = g ? g.link || "" : "";
+  $("fNotes").value = g ? g.notes || "" : "";
+  $("dlg").showModal();
+  (friend && !g ? $("fGift") : $("fFriend")).focus();
+}
+$("editForm").onsubmit = e => {
+  e.preventDefault();
+  const price = $("fPrice").value === "" ? null : Math.round(Number($("fPrice").value) * 100) / 100;
+  const data = { friend: $("fFriend").value.trim(), gift: $("fGift").value.trim(), price, status: $("fStatus").value, link: $("fLink").value.trim(), notes: $("fNotes").value.trim() };
+  if (!data.friend || !data.gift) return;
+  $("dlg").close();
+  run(editing ? store.update(editing.id, data) : store.add(data));
+};
+$("cancelBtn").onclick = () => $("dlg").close();
+$("addBtn").onclick = () => openDialog();
+
+// ---- list actions ----
+$("grid").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const find = id => gifts.find(g => g.id === id);
+  if (b.dataset.cycle) {
+    const g = find(b.dataset.cycle), i = STATUSES.findIndex(s => s.id === g.status);
+    run(store.update(g.id, { status: STATUSES[(i + 1) % STATUSES.length].id }));
+  } else if (b.dataset.edit) openDialog(find(b.dataset.edit));
+  else if (b.dataset.del) {
+    const g = find(b.dataset.del);
+    lastDeleted = { ...g };
+    run(store.remove(g));
+    toast(`Removed ${g.gift}`);
+  } else if (b.dataset.add !== undefined) openDialog(null, b.dataset.add);
+};
+function toast(msg) {
+  $("toastMsg").textContent = msg; $("toast").classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), 6000);
+}
+$("undoBtn").onclick = () => { if (lastDeleted) run(store.restore(lastDeleted)); lastDeleted = null; $("toast").classList.remove("on"); };
+
+$("chips").onclick = e => {
+  const b = e.target.closest("[data-f]"); if (!b) return;
+  filter = b.dataset.f;
+  for (const c of $("chips").children) c.setAttribute("aria-pressed", c.dataset.f === filter);
+  render();
+};
+$("q").oninput = () => render();
+$("sort").onchange = () => render();
+$("budget").onchange = () => run(store.setBudget(Math.max(0, Number($("budget").value) || 0)));
+
+render();
+</script>
+</body>
+</html>

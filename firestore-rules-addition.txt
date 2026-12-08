@@ -1,0 +1,16 @@
+Paste these two blocks into your Firestore rules (Firebase console > Firestore Database > Rules),
+inside "match /databases/{database}/documents { ... }", next to your other "match" blocks
+(for example right after the /chats block). They reuse your existing isOwner() function.
+
+    match /gifts/{giftId} {
+      allow read, delete: if isOwner(resource.data.ownerUid);
+      allow create: if isOwner(request.resource.data.ownerUid);
+      allow update: if isOwner(resource.data.ownerUid)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    match /giftSettings/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
+Then click Publish.
