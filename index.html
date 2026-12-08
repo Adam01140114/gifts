@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Christmas Gift List</title>
-<meta name="claude:search" content="A Christmas gift tracker: a list of friends, each on a gift tag, with the presents planned for them, their prices and whether each is an idea, bought, wrapped or given. It shows a countdown to Christmas, spending against a budget and a ribbon of progress. Saves to the owner's Firebase account after sign-in.">
+<meta name="claude:search" content="A Christmas gift tracker: a list of friends, each on a gift tag, with the presents planned for them, their prices and whether each is an idea, bought, wrapped or given. Favourite gifts can be starred to keep them at the top. It shows a countdown to Christmas, spending against a budget and a ribbon of progress. Saves to the owner's Firebase account after sign-in.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -69,7 +69,13 @@ select{padding:10px 12px;border:1px solid var(--line);border-radius:999px;backgr
 .gifts{list-style:none;margin:0;padding:0}
 .gift{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .gift:last-child{border-bottom:0}
-.gift .name{font-weight:600;overflow-wrap:anywhere}
+.gift .name{font-weight:600;overflow-wrap:anywhere;display:flex;align-items:flex-start;gap:6px}
+.star{flex:none;background:none;border:0;padding:0;width:30px;height:30px;margin:-4px 0 -4px -6px;display:grid;place-items:center;border-radius:8px;color:var(--line)}
+.star svg{width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linejoin:round;transition:transform .15s}
+.star:hover svg{stroke:var(--gold)}
+.star[aria-pressed=true] svg{fill:var(--gold);stroke:var(--gold)}
+.star:active svg{transform:scale(1.25)}
+.gift.starred{background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 9%,transparent),transparent 70%);margin-inline:-20px;padding-inline:20px}
 .gift .price{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .gift .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px;color:var(--mute)}
 .gift .meta a{color:var(--berry)}
@@ -205,7 +211,8 @@ const SAMPLE = [
   ["Sam", "Vinyl record", 31, "idea", "", "Check what's already on the shelf"],
   ["Elena", "Hand cream set", 24, "wrapped", "", ""],
   ["Elena", "Board game for game night", 45, "bought", "", ""]
-].map((r, i) => ({ id: "s" + i, friend: r[0], gift: r[1], price: r[2], status: r[3], link: r[4], notes: r[5] }));
+].map((r, i) => ({ id: "s" + i, friend: r[0], gift: r[1], price: r[2], status: r[3], link: r[4], notes: r[5], starred: i === 1 || i === 6 }));
+const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>`;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -224,7 +231,7 @@ let unsubGifts = null, unsubSettings = null, toastTimer = null;
   $("yr").textContent = xmas.getFullYear();
   $("count").innerHTML = days === 0 ? "<b>It's Christmas Day</b>" : `<b>${days}</b> ${days === 1 ? "day" : "days"} until Christmas`;
 }
-$("chips").innerHTML = [{ id: "all", label: "All" }, ...STATUSES].map(s => `<button class="chip" data-f="${s.id}" aria-pressed="${s.id === filter}">${s.label}</button>`).join("");
+$("chips").innerHTML = [{ id: "all", label: "All" }, { id: "starred", label: "Starred" }, ...STATUSES].map(s => `<button class="chip" data-f="${s.id}" aria-pressed="${s.id === filter}">${s.label}</button>`).join("");
 $("fStatus").innerHTML = STATUSES.map(s => `<option value="${s.id}">${s.label}</option>`).join("");
 
 // ---- data layer: sample mode in memory, signed in mode in Firestore ----
@@ -312,7 +319,7 @@ function render(loading) {
   const q = $("q").value.trim().toLowerCase();
   const groups = new Map();
   for (const g of gifts) {
-    if (filter !== "all" && g.status !== filter) continue;
+    if (filter === "starred" ? !g.starred : filter !== "all" && g.status !== filter) continue;
     if (q && !(`${g.friend} ${g.gift} ${g.notes || ""}`.toLowerCase().includes(q))) continue;
     const k = g.friend.trim();
     if (!groups.has(k)) groups.set(k, []);
@@ -333,14 +340,14 @@ function render(loading) {
   }
   if (!sorted.length) { $("grid").innerHTML = `<div class="empty">No gifts match.</div>`; return; }
   $("grid").innerHTML = sorted.map(([friend, list]) => {
-    list.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.gift.localeCompare(b.gift));
+    list.sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0) || order.indexOf(a.status) - order.indexOf(b.status) || a.gift.localeCompare(b.gift));
     return `<article class="tag">
       <header><h2>${esc(friend)}</h2><span class="sum">${esc(money(sum(list)))}</span></header>
       <ul class="gifts">${list.map(g => {
         const st = STATUSES.find(s => s.id === g.status) || STATUSES[0];
         const url = safeUrl(g.link);
-        return `<li class="gift">
-          <span class="name">${esc(g.gift)}</span>
+        return `<li class="gift${g.starred ? " starred" : ""}">
+          <span class="name"><button class="star" data-star="${esc(g.id)}" aria-pressed="${!!g.starred}" aria-label="${g.starred ? "Unstar" : "Star"} ${esc(g.gift)}" title="${g.starred ? "Starred" : "Star this gift"}">${STAR}</button><span>${esc(g.gift)}</span></span>
           <span class="price">${g.price !== "" && g.price != null ? esc(money(Number(g.price))) : ""}</span>
           <div class="meta">
             <button class="pill s-${st.id}" data-cycle="${esc(g.id)}" title="Change status">${st.label}</button>
@@ -382,7 +389,10 @@ $("addBtn").onclick = () => openDialog();
 $("grid").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const find = id => gifts.find(g => g.id === id);
-  if (b.dataset.cycle) {
+  if (b.dataset.star) {
+    const g = find(b.dataset.star);
+    run(store.update(g.id, { starred: !g.starred }));
+  } else if (b.dataset.cycle) {
     const g = find(b.dataset.cycle), i = STATUSES.findIndex(s => s.id === g.status);
     run(store.update(g.id, { status: STATUSES[(i + 1) % STATUSES.length].id }));
   } else if (b.dataset.edit) openDialog(find(b.dataset.edit));
